@@ -1,0 +1,64 @@
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  traffic:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - run: |
+          curl --fail --silent --show-error --location \
+            https://raw.githubusercontent.com/sannybuilder/library/83c10bec1918a78e0ed0fcf72327f9642f004d2e/sa/sa.json \
+            -o "$RUNNER_TEMP/sa.json"
+          node --check script/JetfieldSA.js
+          node tests/traffic.test.cjs "$RUNNER_TEMP/sa.json"
+
+  asset-rebuild:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: Parik27/DragonFF
+          ref: d17450e7b694044b3c23232f3d5300f9d5e2732a
+          path: .deps/dragonff
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.11"
+      - run: python -m pip install Pillow==11.0.0
+      - run: |
+          python tools/export_aircraft.py --dragonff .deps/dragonff
+          python tests/assets.py .deps/dragonff
+          test -z "$(git status --porcelain -- models liveries)"
+          python tools/package.py --output "$RUNNER_TEMP/jetfield-sa.zip"
+          python -m zipfile -t "$RUNNER_TEMP/jetfield-sa.zip"
+
+  renderware:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: aap/librw
+          ref: 18532c2e13efbc1aa43f0b00b4459831f9414de0
+          path: .deps/librw
+          persist-credentials: false
+      - run: |
+          cmake -S .deps/librw -B .deps/librw-build -DLIBRW_PLATFORM=NULL \
+            -DLIBRW_TOOLS=OFF -DLIBRW_INSTALL=OFF -DCMAKE_BUILD_TYPE=Release
+          if ! cmake --build .deps/librw-build --parallel 2 > "$RUNNER_TEMP/librw.log" 2>&1; then
+            tail -n 80 "$RUNNER_TEMP/librw.log"
+            exit 1
+          fi
+          c++ -std=c++11 -DRW_NULL -I .deps/librw tests/renderware.cpp \
+            .deps/librw-build/src/librw.a -o "$RUNNER_TEMP/check-renderware"
+          for slot in shamal at400 androm; do
+            for paint in onyx champagne pearl; do
+              "$RUNNER_TEMP/check-renderware" "models/$slot.dff" "liveries/$paint/$slot.txd" "jf_$slot"
+            done
+          done

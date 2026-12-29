@@ -1,0 +1,57 @@
+# Jetfield for GTA San Andreas
+
+[![Tests](https://github.com/ChihebBENCHEIKH1/jetfield-sa/actions/workflows/tests.yml/badge.svg)](https://github.com/ChihebBENCHEIKH1/jetfield-sa/actions/workflows/tests.yml)
+
+Three original private jets and a scripted traffic loop at Los Santos International Airport. This package targets the classic 32-bit PC game, version 1.0, in single-player.
+
+![Three original private jets in black and gold, champagne, and pearl](docs/fleet.png)
+
+| Jet | Default paint | Model slot |
+| --- | --- | --- |
+| Aster, compact | Onyx black with gold trim | Shamal (519) |
+| Vela, midsize T-tail | Champagne gold | AT-400 (577) |
+| Orion, long range | Glacier pearl | Andromada (592) |
+
+## Install
+
+1. Install Mod Loader and 32-bit CLEO Redux for classic San Andreas. [Mod Loader](https://github.com/thelink2012/modloader/releases) · [CLEO Redux](https://re.cleo.li/docs/en/installation.html)
+2. Extract the mod ZIP and copy its `modloader` and `cleo` folders into the folder containing `gta_sa.exe`. [Download v0.2.0](https://github.com/ChihebBENCHEIKH1/jetfield-sa/releases/tag/v0.2.0)
+3. Load single-player free roam and head to Los Santos International Airport. Press **F7** to toggle traffic and **F9** to call the next aircraft.
+
+One aircraft lands eastbound on the north runway, taxis through the paved connector, holds short, then takes off westbound on the south runway. Two more jets are parked on the terminal apron. The script removes its aircraft when you leave the airport or start a mission.
+
+The three model files replace their listed slots through Mod Loader, so they also change ordinary spawns of those aircraft. To use just the compact jet, keep only `shamal.dff` and `shamal.txd` in the Jetfield Mod Loader folder. The other two slots then use the stock aircraft.
+
+To change a paint scheme, choose a folder under `optional-liveries` and copy the corresponding `.txd` into `modloader/Jetfield SA`. Keep the original filename. Remove the Jetfield Mod Loader folder and `cleo/JetfieldSA.js` to uninstall.
+
+## Verification
+
+All three RenderWare models reopened in DragonFF and librw. The traffic script was tested offline for opcode bindings, flight phases, runway separation, the paved crossing, the apron display, and cleanup. The included route diagram comes from that simulation. An in-game pass still needs a classic PC installation.
+
+The fleet PNG is a 3D preview of the original aircraft designs.
+
+![Offline simulation of the north-runway arrival, taxi connector and south-runway departure](docs/lsia-route.png)
+
+## Rebuild
+
+The aircraft geometry and livery colors are defined in `tools/airframes.py`. The exporter uses DragonFF to generate the RenderWare models and textures.
+
+```sh
+git clone https://github.com/Parik27/DragonFF.git .deps/dragonff
+git -C .deps/dragonff checkout d17450e7b694044b3c23232f3d5300f9d5e2732a
+python -m pip install Pillow==11.0.0
+python tools/export_aircraft.py --dragonff .deps/dragonff
+python tests/assets.py .deps/dragonff
+node tests/traffic.test.cjs
+python tools/package.py
+```
+
+## References
+
+The north runway position was cross-checked against published coordinates. The second runway, connector and parking positions were mapped from Ian Albert's satellite imagery and the interactive map's projection. [Runway coordinates](https://github.com/fagerli93/FoCoTDM/blob/da9c69aa59d59a76ca894494ada33e3c04437dd0/backups/events_old/subfiles/backup/plane.pwn#L63) · [Interactive map](https://interactive-game-maps.github.io/grand_theft_auto_san_andreas/) · [Map projection](https://github.com/interactive-game-maps/grand_theft_auto_san_andreas/blob/master/map_utils.js#L57)
+
+Existing CLEO mods informed the takeoff and landing sequence. [Air Traffic Pro](https://libertycity.net/files/gta-san-andreas/25527-air-traffic-pro-v.6-final.html) · [Air Traffic — bustling skies and airports](https://libertycity.net/files/gta-san-andreas/74406-air-traffic-bustling-skies-and-airports.html)
+
+## License
+
+The original models, textures, and source are under the MIT license. [License](LICENSE)
