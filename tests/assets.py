@@ -1,0 +1,51 @@
+"""Round-trip the standalone aircraft data through DragonFF."""
+
+import argparse
+from pathlib import Path
+import sys
+
+
+parser = argparse.ArgumentParser()
+parser.add_argument("dragonff", type=Path)
+args = parser.parse_args()
+sys.path.insert(0, str(args.dragonff.resolve()))
+from gtaLib import col, dff, txd
+
+root = Path(__file__).resolve().parents[1]
+for name, model_id in (("shamal", 519), ("at400", 577), ("androm", 592)):
+    model = dff.dff()
+    model.load_file(str(root / "models" / (name + ".dff")))
+    assert model.rw_version == 0x36003
+    clump, = model.clumps
+    assert len(clump.atomic_list) == 4
+    assert {"chassis_dummy", "chassis", "gear_l", "gear_r"} <= {frame.name for frame in clump.frame_list}
+    assert all(0 <= atomic.frame < len(clump.frame_list) for atomic in clump.atomic_list)
+    assert all(0 <= atomic.geometry < len(clump.geometry_list) for atomic in clump.atomic_list)
+    sections = clump.geometry_list
+    used = {material.textures[0].name for section in sections for material in section.materials}
+    assert used == {"jf_" + name}
+    assert sum(len(part.triangles) for part in sections) > 1900
+    for part in sections:
+        assert len(part.normals) == len(part.vertices) == len(part.uv_layers[0])
+        assert all(0 <= uv.u <= 1 and 0 <= uv.v <= 1 for uv in part.uv_layers[0])
+        for face in part.triangles:
+            assert max(face.a, face.b, face.c) < len(part.vertices)
+
+    embedded, = clump.collisions
+    collision = col.coll()
+    collision.load_memory(embedded.data)
+    shell, = collision.models
+    assert shell.model_id == model_id and shell.model_name == name
+    assert len(shell.boxes) == 3
+
+    textures = [root / "models" / (name + ".txd"), *sorted((root / "liveries").glob("*/" + name + ".txd"))]
+    paint = set()
+    for texture in textures:
+        dictionary = txd.txd()
+        dictionary.load_file(str(texture))
+        atlas, = dictionary.native_textures
+        assert atlas.name in used and (atlas.width, atlas.height) == (64, 512)
+        assert atlas.depth == 32 and atlas.num_levels == 1
+        paint.add(atlas.to_rgba()[16384:16388])
+    assert len(paint) == 3, "the three paint jobs must produce different pixel colors"
+    print(f"{name}: RenderWare model, gear frames, collision and three liveries verified.")
