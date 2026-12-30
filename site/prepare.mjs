@@ -68,6 +68,30 @@ function capture({ id, label, duration, at, ...options }) {
   return { id, label, duration, tracks, events };
 }
 
+function isolateFlight(trace, model, id, label) {
+  const flight = trace.tracks.find(track => track.model === model && !track.parked);
+  if (flight?.end == null) throw new Error(`The ${label} replay did not finish`);
+  const { start, end } = flight;
+  const tracks = trace.tracks.filter(track => track === flight || (
+    track.parked && track.start < end && (track.end === null || track.end > start)
+  )).map(track => ({
+    ...track,
+    start: Math.max(0, track.start - start),
+    end: track.end !== null && track.end <= end ? track.end - start : null,
+    samples: track.samples.map(([time, ...pose]) => [Math.max(0, time - start), ...pose]),
+  }));
+  const events = trace.events.filter(event => event[0] >= start && event[0] <= end)
+    .map(([time, ...event]) => [time - start, ...event]);
+  return { id, label, duration: end - start, tracks, events };
+}
+
+const rotation = capture({ id: "rotation", label: "Full rotation", duration: 366000 });
+const replays = [
+  ...scenarios.map(capture),
+  isolateFlight(rotation, 593, "rook", "Rook bush plane"),
+  isolateFlight(rotation, 553, "brant", "Brant cargo transport"),
+];
+
 await mkdir(data, { recursive: true });
 execFileSync("python3", [fileURLToPath(new URL("tools/package.py", repo)),
   "--output", fileURLToPath(new URL("jetfield-sa.zip", data)),
@@ -77,7 +101,7 @@ await Promise.all([
     recursive: true, filter: (path) => !path.split("/").at(-1).includes(".") || path.endsWith(".dff"),
   }),
   cp(new URL("liveries/", repo), new URL("liveries/", data), { recursive: true }),
-  writeFile(new URL("trace.json", data), JSON.stringify(scenarios.map(capture))),
+  writeFile(new URL("trace.json", data), JSON.stringify(replays)),
 ]);
 
 // Read the route reference lines from the same script that produced the trace.

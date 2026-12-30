@@ -17,12 +17,20 @@ source = (root / "script/JetfieldSA.js").read_text()
 clearances = {int(model): float(clearance) for model, clearance in re.findall(
     r'model: (\d+), name: "[^"]+", clearance: ([\d.]+)', source
 )}
-for name, model_id in (("shamal", 519), ("at400", 577), ("androm", 592)):
+for name, model_id, propellers in (
+    ("shamal", 519, 0), ("at400", 577, 0), ("androm", 592, 0),
+    ("dodo", 593, 1), ("nevada", 553, 2),
+):
     model = dff.dff()
     model.load_file(str(root / "models" / (name + ".dff")))
     assert model.rw_version == 0x36003
     clump, = model.clumps
-    assert len(clump.atomic_list) == 4
+    assert len(clump.atomic_list) == 4 + 2*propellers
+    frame_flags = {clump.frame_list[atomic.frame].name: atomic.flags for atomic in clump.atomic_list}
+    for index in range(propellers):
+        suffix = "2" if index else ""
+        assert frame_flags["static_prop"+suffix] & 4
+        assert not frame_flags["moving_prop"+suffix] & 4
     assert {"chassis_dummy", "chassis", "gear_l", "gear_r"} <= {frame.name for frame in clump.frame_list}
     assert all(0 <= atomic.frame < len(clump.frame_list) for atomic in clump.atomic_list)
     assert all(0 <= atomic.geometry < len(clump.geometry_list) for atomic in clump.atomic_list)

@@ -1,4 +1,6 @@
-const names = new Map([[519, "Aster"], [577, "Vela"], [592, "Orion"]]);
+import { aircraftById } from "./fleet.js";
+
+const nameOf = (model) => aircraftById.get(model)?.name ?? String(model);
 const colors = { arrival: "#d9ed9b", taxi: "#81c2bf", departure: "#c5b9ee" };
 const file = (name) => new URL(`${import.meta.env.BASE_URL}data/${name}`, document.baseURI);
 
@@ -131,11 +133,11 @@ function describe([, command, value, model]) {
     case "phase": return value;
     case "input": return value;
     case "gear": return value ? "Landing gear raised" : "Landing gear lowered";
-    case "timeout": return `${names.get(value)} model timed out`;
-    case "REQUEST_MODEL": return `Requested ${names.get(value)} model`;
-    case "MARK_MODEL_AS_NO_LONGER_NEEDED": return `Released ${names.get(value)} model request`;
-    case "CREATE_CAR": return `Spawned ${names.get(model)} · #${value}`;
-    case "DELETE_CAR": return `Removed ${names.get(model)} · #${value}`;
+    case "timeout": return `${nameOf(value)} model timed out`;
+    case "REQUEST_MODEL": return `Requested ${nameOf(value)} model`;
+    case "MARK_MODEL_AS_NO_LONGER_NEEDED": return `Released ${nameOf(value)} model request`;
+    case "CREATE_CAR": return `Spawned ${nameOf(model)} · #${value}`;
+    case "DELETE_CAR": return `Removed ${nameOf(model)} · #${value}`;
     default: return command;
   }
 }
@@ -194,11 +196,12 @@ export async function initReplay(root) {
     const condition = scenario.events.findLast(event => event[0] <= time && ["input", "timeout"].includes(event[1]));
     state.textContent = active && currentPhase ? currentPhase[2] : condition ? describe(condition)
       : time >= scenario.duration ? "Replay complete" : "Waiting for aircraft";
-    jet.textContent = active ? names.get(active.model) : "—";
+    jet.textContent = active ? nameOf(active.model) : "—";
     count.textContent = aircraft.length;
     altitude.textContent = active ? `${(positionAt(active.samples, time)[2] - airport.ground).toFixed(1)} units` : "—";
     const gearEvent = gearEvents.findLast(event => active && event[0] >= active.start && event[0] <= time);
-    gear.textContent = !active ? "—" : gearEvent?.[2] ? "Up" : "Down";
+    gear.textContent = !active ? "—" : aircraftById.get(active.model)?.propellers ? "Kept down"
+      : gearEvent?.[2] ? "Up" : "Down";
     for (const [button, phase] of phaseLinks) {
       if (active && phase === currentPhase?.[2]) button.setAttribute("aria-current", "step");
       else button.removeAttribute("aria-current");

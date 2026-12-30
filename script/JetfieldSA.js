@@ -10,6 +10,8 @@
     { model: 519, name: "Aster", clearance: 2.480 },
     { model: 577, name: "Vela", clearance: 3.645 },
     { model: 592, name: "Orion", clearance: 4.253 },
+    { model: 593, name: "Rook", clearance: 1.412, pace: 0.76, fixedGear: true },
+    { model: 553, name: "Brant", clearance: 2.990, pace: 0.89, fixedGear: true },
   ];
   const toggleKey = 118; // F7
   const nextKey = 120; // F9
@@ -111,7 +113,7 @@
     const { car, plane } = flight;
     native("SET_CAR_COORDINATES_NO_OFFSET", car, pos.x, pos.y, airport.ground + plane.clearance + pos.z);
     orient(car, direction);
-    if (gearUp !== flight.gearUp) {
+    if (!plane.fixedGear && gearUp !== flight.gearUp) {
       native("SET_PLANE_UNDERCARRIAGE_UP", car, gearUp);
       flight.gearUp = gearUp;
     }
@@ -155,7 +157,7 @@
       display.car = car;
       native("SET_CAR_COORDINATES_NO_OFFSET", car, x, y, airport.ground + plane.clearance);
       native("SET_CAR_HEADING", car, 0);
-      native("SET_PLANE_UNDERCARRIAGE_UP", car, false);
+      if (!plane.fixedGear) native("SET_PLANE_UNDERCARRIAGE_UP", car, false);
       return;
     }
     flight = { car, plane, start: now };
@@ -168,7 +170,8 @@
       nextSpawn = now + 2000;
     }
     if (flight) {
-      const state = sample(Math.max(0, now - flight.start) / 1000);
+      const elapsed = Math.max(0, now - flight.start) / 1000;
+      const state = sample(elapsed * (flight.plane.pace ?? 1));
       if (state) positionFlight(state);
       else {
         endFlight();

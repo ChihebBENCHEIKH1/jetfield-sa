@@ -57,9 +57,11 @@ jobs:
           fi
           c++ -std=c++11 -DRW_NULL -I .deps/librw tests/renderware.cpp \
             .deps/librw-build/src/librw.a -o "$RUNNER_TEMP/check-renderware"
-          for slot in shamal at400 androm; do
+          for spec in shamal:4 at400:4 androm:4 dodo:6 nevada:8; do
+            slot="${spec%:*}"
+            expected="${spec#*:}"
             for paint in onyx champagne pearl; do
-              "$RUNNER_TEMP/check-renderware" "models/$slot.dff" "liveries/$paint/$slot.txd" "jf_$slot"
+              "$RUNNER_TEMP/check-renderware" "models/$slot.dff" "liveries/$paint/$slot.txd" "jf_$slot" "$expected"
             done
           done
 

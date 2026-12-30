@@ -149,8 +149,9 @@ export function readDff(buffer) {
     const reader = one(children(chunk.reader), RW.struct);
     const frame = reader.u32();
     const mesh = reader.u32();
+    const visible = (reader.u32() & 4) !== 0;
     expect(frame < frames.length && mesh < geometry.length, "Invalid atomic reference");
-    return { frame, mesh };
+    return { frame, mesh, visible };
   });
   expect(atomics.length === count && count > 0, "Atomic count mismatch");
   const collision = collisionFrom(clump.filter(chunk => chunk.id === RW.extension));

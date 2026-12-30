@@ -3,7 +3,7 @@
 
 from bisect import bisect_right
 from dataclasses import dataclass
-from math import ceil, cos, hypot, pi, sin
+from math import ceil, copysign, cos, hypot, pi, sin
 
 
 PAINT = {
@@ -28,7 +28,7 @@ SHADES = (0.55, 0.66, 0.75, 0.83, 0.90, 0.98, 1.08)
 
 
 @dataclass(frozen=True)
-class Jet:
+class Aircraft:
     key: str
     title: str
     length: float
@@ -41,15 +41,22 @@ class Jet:
     winglet: float
 
     @property
+    def has_propellers(self):
+        return self.engines in {"piston", "radial"}
+
+    @property
     def clearance(self):
         return round(self.radius + 0.49, 3)
 
 
 FLEET = {
     jet.key: jet for jet in (
-        Jet("aster", "Aster", 10.4, 9.2, 0.72, 2.48, 5, "rear", "low", 0.22),
-        Jet("vela", "Vela", 13.6, 13.3, 0.86, 3.12, 7, "rear", "high", 0.57),
-        Jet("orion", "Orion", 17.0, 17.8, 1.04, 3.62, 10, "wing", "low", 0.74),
+        Aircraft("aster", "Aster", 10.4, 9.2, 0.72, 2.48, 5, "rear", "low", 0.22),
+        Aircraft("vela", "Vela", 13.6, 13.3, 0.86, 3.12, 7, "rear", "high", 0.57),
+        Aircraft("orion", "Orion", 17.0, 17.8, 1.04, 3.62, 10, "wing", "low", 0.74),
+        Aircraft("rook", "Rook", 7.8, 10.8, 0.64, 1.91, 2, "piston", "low", 0),
+        Aircraft("brant", "Brant", 14.4, 19.5, 1.19, 3.64, 3, "radial", "low", 0),
+
     )
 }
 
@@ -100,18 +107,38 @@ HULL = (
     (.402, .624, -.125), (.433, .465, -.151), (.456, .298, -.164),
     (.469, .162, -.171), (.474, .067, -.174), (.476, .008, -.175),
 )
-STATIONS = tuple(section[0] for section in HULL)
+PROPELLER_HULLS = {
+    "piston": (
+        (-.507, .05, .15), (-.48, .16, .14), (-.38, .30, .12), (-.27, .58, .045),
+        (-.16, .89, 0), (-.05, 1, 0), (.20, 1, 0), (.265, .96, -.025),
+        (.315, .82, -.10), (.365, .69, -.18), (.44, .55, -.18), (.488, .43, -.15),
+    ),
+    "radial": (
+        (-.518, .06, .15), (-.475, .25, .12), (-.414, .48, .075), (-.332, .73, .029),
+        (-.245, .92, .012), (-.148, 1, 0), (.226, 1, 0), (.291, .985, 0),
+        (.35, .91, -.01), (.402, .77, -.036), (.448, .52, -.07), (.478, .24, -.086), (.489, .06, -.09),
+    ),
+}
+PROFILES = {"jet": HULL, **PROPELLER_HULLS}
+STATIONS = {key: tuple(section[0] for section in profile) for key, profile in PROFILES.items()}
 ANGLES = tuple(2*pi*i/48 for i in range(48))
 
 
 def hull_point(jet, station, angle, offset=1):
-    left = max(0, min(bisect_right(STATIONS, station) - 1, len(HULL) - 2))
-    u0, r0, y0 = HULL[left]
-    u1, r1, y1 = HULL[left + 1]
+    key = jet.engines if jet.has_propellers else "jet"
+    profile = PROFILES[key]
+    left = max(0, min(bisect_right(STATIONS[key], station) - 1, len(profile) - 2))
+    u0, r0, y0 = profile[left]
+    u1, r1, y1 = profile[left + 1]
     t = (station - u0) / (u1 - u0)
     radius = (r0 + t*(r1-r0)) * jet.radius
     center = (y0 + t*(y1-y0)) * jet.radius
-    return radius * cos(angle) * offset, center + radius * sin(angle) * offset, station * jet.length
+    across, vertical = cos(angle), sin(angle)
+    if jet.engines == "piston":
+        # Round the cabin's corners without shrinking its flat side and windscreen.
+        across = copysign(abs(across)**.67, across)
+        vertical = copysign(abs(vertical)**.69, vertical)
+    return radius * across * offset, center + radius * vertical * offset, station * jet.length
 
 
 def surface_detail(mesh, jet, side, points, paint, offset=1.024):
@@ -157,9 +184,8 @@ def cabin_panel(mesh, jet, side, span, arc, paint, offset, sweep=0, bevel=.17):
     ], paint, offset)
 
 
-def entry_door(mesh, jet, side, begin, end):
+def entry_door(mesh, jet, side, begin, end, low=-.25, high=.63):
     # An inset outline drawn on the curved cabin, leaving the actual fuselage closed.
-    low, high = -.25, .63
     inset = .004
     points = [(begin+inset, low), (end-inset, low), (end, low+.10), (end, high-.10),
               (end-inset, high), (begin+inset, high), (begin, high-.10), (begin, low+.10)]
@@ -172,7 +198,8 @@ def entry_door(mesh, jet, side, begin, end):
 
 
 def cabin(mesh, jet):
-    rings = [mesh.points([hull_point(jet, s, a) for a in ANGLES]) for s in STATIONS]
+    key = jet.engines if jet.has_propellers else "jet"
+    rings = [mesh.points([hull_point(jet, s, a) for a in ANGLES]) for s in STATIONS[key]]
     mesh.face(rings[0][::-1], "panel")
     for station_index, (rear, front) in enumerate(zip(rings, rings[1:])):
         for i, angle in enumerate(ANGLES):
@@ -190,6 +217,10 @@ def cabin(mesh, jet):
                 paint = "belly"
             mesh.face((rear[i], rear[j], front[j], front[i]), paint, True)
     mesh.face(rings[-1], "hull")
+
+    if jet.has_propellers:
+        propeller_cabin_details(mesh, jet)
+        return
 
     for side in (1, -1):
         for index in range(jet.windows):
@@ -332,6 +363,127 @@ def nacelle(mesh, x, y, z, radius, length):
         mesh.face((hub, start, ring[(i+1) % len(ring)]), "panel", True)
 
 
+def propeller_cabin_details(mesh, aircraft):
+    bush = aircraft.engines == "piston"
+    for side in (-1, 1):
+        for span, arcs in (
+            ((.26, .38) if bush else (.322, .414), (.94, 1.534)),
+            ((.124, .275) if bush else (.236, .342), (.109, .91)),
+        ):
+            cabin_panel(mesh, aircraft, side, span, arcs, "panel", 1.027)
+            cabin_panel(mesh, aircraft, side, (span[0]+.007, span[1]-.007),
+                        (arcs[0]+.041, arcs[1]-.041), "window", 1.040)
+        for index in range(aircraft.windows):
+            middle = .070-index*(.135 if bush else .078)
+            width = .048 if bush else .018
+            cabin_panel(mesh, aircraft, side, (middle-width, middle+width), (.10, .53), "panel", 1.022)
+            cabin_panel(mesh, aircraft, side, (middle-width+.005, middle+width-.005), (.14, .49), "window", 1.035)
+        if bush:
+            entry_door(mesh, aircraft, side, -.125, .134, -.42, .62)
+        else:
+            entry_door(mesh, aircraft, side, .13, .205)
+    if not bush:
+        entry_door(mesh, aircraft, -1, -.238, -.043, -.52, .64)
+        entry_door(mesh, aircraft, -1, -.043, .089, -.52, .64)
+
+
+def bearing(mesh, center, section, paints):
+    """Build a cowl, spinner or hub around the longitudinal propeller axis."""
+    x, y, z = center
+    angles = [2*pi*i/24 for i in range(24)]
+    rings = [mesh.points([(x+r*cos(a), y+r*sin(a), z+advance) for a in angles])
+             for advance, r in section]
+    mesh.face(rings[0][::-1], paints[0])
+    for (rear, front), paint in zip(zip(rings, rings[1:]), paints):
+        for index in range(24):
+            next_index = (index+1) % 24
+            mesh.face((rear[index], rear[next_index], front[next_index], front[index]), paint, True)
+    mesh.face(rings[-1], paints[-1])
+
+
+def propeller_locations(aircraft):
+    if aircraft.engines == "piston":
+        return [(0, -.10, aircraft.length*.503, .94, 2)]
+    if aircraft.engines == "radial":
+        return [(side*aircraft.span*.153, -.28, aircraft.length*.208, 1.34, 3) for side in (-1, 1)]
+    return []
+
+
+def propeller_mesh(radius, blades):
+    mesh = Mesh()
+    bearing(mesh, (0, 0, 0), [(-.11, .17), (0, .20), (.13, .14), (.23, .034)],
+            ("panel", "chrome", "wing"))
+    for index in range(blades):
+        a = pi/6+index*2*pi/blades
+        def outline(start, end, depth):
+            return [(radius*r*cos(a)-width*sin(a), radius*r*sin(a)+width*cos(a), depth)
+                    for r, width in ((start, -.035), (end, -.055), (end, .021), (start, .094))]
+        mesh.solid(outline(.16, .89, -.025), outline(.16, .89, .024),
+                   ("intake", "fan", "panel"))
+        mesh.solid(outline(.89, 1, -.021), outline(.89, 1, .020),
+                   ("white", "white", "chrome"))
+    return mesh
+
+
+def spar(mesh, start, end, width):
+    def corners(point):
+        x, y, z = point
+        return [(x, y-width*.45, z-width*.50), (x, y-width*.45, z+width*.70),
+                (x, y+width*.45, z+width*.70), (x, y+width*.45, z-width*.50)]
+    mesh.solid(corners(start), corners(end), ("chrome", "chrome", "wing"))
+
+
+def propeller_airframe(mesh, aircraft):
+    l, span, r = aircraft.length, aircraft.span/2, aircraft.radius
+    bush = aircraft.engines == "piston"
+    lifting_surface(mesh, [
+        (.31*r, 0, -.286*l, .235*l, .115),
+        (aircraft.height*.57, 0, -.362*l, .168*l, .075),
+        (aircraft.height, 0, -.42*l, .090*l, .038),
+    ], vertical=True, tip="stripe")
+
+    for side in (-1, 1):
+        wing_y = r*.95 if bush else -r*.40
+        lifting_surface(mesh, [
+            (.44*r, wing_y, .145*l, .294*l, r*.25),
+            (.29*span, wing_y+.035, .142*l, .283*l, r*.23),
+            (.69*span, wing_y+.18, .13*l, .220*l, r*.144),
+            (.963*span, wing_y+.32, .088*l, .132*l, r*.069),
+            (span, wing_y+.35, .068*l, .088*l, r*.040),
+        ], side=side, tip="red" if side == -1 else "green", controls=False)
+        lifting_surface(mesh, [
+            (.035, r*.36, -.352*l, .175*l, .090),
+            (.20*span, r*.40, -.371*l, .134*l, .061),
+            (.29*span, r*.45, -.418*l, .080*l, .033),
+        ], side=side)
+        if bush:
+            spar(mesh, (side*r*.79, -r*.47, .052*l),
+                 (side*span*.50, wing_y+.10, .043*l), .105)
+
+    if not bush:
+        for x, y, z, _, _ in propeller_locations(aircraft):
+            bearing(mesh, (x, y, z), [
+                (-.162*l, .12), (-.125*l, .49), (-.061*l, .63),
+                (-.026*l, .64), (-.010*l, .56), (0, .43),
+            ], ("belly", "hull", "hull", "chrome", "panel"))
+
+
+def gear_layout(aircraft):
+    length, radius = aircraft.length, aircraft.radius
+    nose_x, main_x = 0, radius*1.5
+    nose_z, main_z = length*.30, -length*.10
+    nose_radius, main_radius = .23, .29
+    if aircraft.engines == "piston":
+        main_x, main_z, main_radius = radius*1.74, -length*.042, .31
+    elif aircraft.engines == "radial":
+        main_x, main_z, main_radius = aircraft.span*.153, length*.015, .37
+    return (
+        ("misc_a", "wheel_rf_dummy", nose_x, nose_z, nose_radius),
+        ("gear_l", "wheel_lb_dummy", -main_x, main_z, main_radius),
+        ("gear_r", "wheel_rb_dummy", main_x, main_z, main_radius),
+    )
+
+
 def wheel_unit(jet, x, z, radius):
     mesh = Mesh()
     y = radius-jet.clearance
@@ -370,5 +522,8 @@ def build_atlas(colors, destination):
 def build_airframe(jet):
     mesh = Mesh()
     cabin(mesh, jet)
-    body_attachments(mesh, jet)
+    if jet.has_propellers:
+        propeller_airframe(mesh, jet)
+    else:
+        body_attachments(mesh, jet)
     return mesh

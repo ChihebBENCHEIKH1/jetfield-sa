@@ -7,11 +7,8 @@ import {
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { checkTexture, readDff, readTxd } from "./renderware.js";
 
-const fleet = {
-  shamal: { name: "Aster", slot: "Shamal", id: 519, paint: "onyx" },
-  at400: { name: "Vela", slot: "AT-400", id: 577, paint: "champagne" },
-  androm: { name: "Orion", slot: "Andromada", id: 592, paint: "pearl" },
-};
+import { fleet } from "./fleet.js";
+
 const paints = { onyx: "Onyx", champagne: "Champagne", pearl: "Glacier Pearl" };
 const swap = new Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1);
 const vector = ([x, y, z]) => new Vector3(x, z, y);
@@ -67,7 +64,7 @@ function assemble(model, atlas) {
     (frame.parent < 0 ? root : frames[frame.parent]).add(frames[index]);
   });
   const geometries = model.geometry.map(geometryFor);
-  const meshes = model.atomics.map(({ frame, mesh }) => {
+  const meshes = model.atomics.filter(atomic => atomic.visible).map(({ frame, mesh }) => {
     const part = new Mesh(geometries[mesh], solid);
     frames[frame].add(part);
     return part;
@@ -217,6 +214,7 @@ export function initViewer(root) {
     const config = fleet[slot];
     setButtons();
     find("model-name").textContent = config.name;
+    find("aircraft-type").textContent = config.type;
     find("model-slot").textContent = `${config.slot.toUpperCase()} · SLOT ${config.id}`;
     find("paint-name").textContent = paints[livery];
     content.textContent = "Reading release assets…";
@@ -241,7 +239,7 @@ export function initViewer(root) {
       if (renderedPlane !== slot) resetCamera();
       renderedPlane = slot;
       const triangles = model.geometry.reduce((total, part) => total + part.indices.length / 3, 0);
-      content.textContent = `${triangles.toLocaleString("en-US")} triangles · ${model.atomics.length} meshes · ${model.collision.boxes.length} collision boxes`;
+      content.textContent = `${triangles.toLocaleString("en-US")} DFF triangles · ${model.atomics.length} meshes · ${model.collision.boxes.length} collision boxes`;
       atlasInfo.textContent = `${atlas.name} · ${atlas.width} × ${atlas.height} BGRA atlas`;
       stage.dataset.ready = "true";
       hint.textContent = matchMedia("(pointer: coarse)").matches

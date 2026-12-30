@@ -167,6 +167,7 @@ select { color: var(--ink); background: #222824; border: 1px solid #465148; bord
 .model-identity { margin: 19px 0 18px; }
 .model-identity h3 { font: 700 39px / .95 var(--display); letter-spacing: -.07em; margin-bottom: 7px; }
 .model-identity p, .asset-readout { font: 500 10px / 1.5 var(--mono); color: #b1bdb3; }
+#aircraft-type { margin-bottom: 4px; color: #d8e0d7; font: 500 12px Inter, sans-serif; }
 .config-row { padding-block: 11px; border-top: 1px solid var(--line); }
 .config-row > p { font-size: 12px; color: #cdd6cc; margin-bottom: 8px; }
 .paint-options { display: flex; gap: 8px; align-items: center; }

@@ -2,9 +2,20 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const { run } = require("./traffic-harness.cjs");
 
-const fleet = run({ duration: 210000 });
+const fleet = run({ duration: 366000 });
 const takeActive = (entries) => entries.filter((entry) => entry[1] === "CREATE_CAR" && entry[5] > 45);
-assert.deepEqual(takeActive(fleet).slice(0, 3).map((entry) => entry[2]), [519, 577, 592]);
+const rotation = takeActive(fleet).slice(0, 5);
+assert.deepEqual(rotation.map((entry) => entry[2]), [519, 577, 592, 593, 553]);
+for (const [start, , model] of rotation.slice(3)) {
+  const plane = model === 593 ? "Rook" : "Brant";
+  const commands = fleet.slice(fleet.findIndex(entry => entry[0] === start && entry[1] === "CREATE_CAR"));
+  const end = commands.findIndex(entry => entry[1] === "DELETE_CAR");
+  assert(end > 0, plane + " finished the route");
+  const flight = commands.slice(0, end);
+  assert(flight.some(entry => entry[1] === "log" && entry[3] === plane && entry[4] === "Climb-out"));
+  assert(!flight.some(entry => entry[1] === "SET_PLANE_UNDERCARRIAGE_UP"), plane + " keeps its gear down");
+  assert(commands[end][0] - start > 63000, plane + " uses its slower flight timing");
+}
 const parked = fleet.filter((entry) => entry[1] === "CREATE_CAR" && entry[5] <= 45);
 assert.deepEqual(parked.map((entry) => entry[2]), [577, 592]);
 const phases = new Set(fleet.filter((entry) => entry[1] === "log").map((entry) => entry[4]));

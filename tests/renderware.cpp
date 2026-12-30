@@ -1,9 +1,10 @@
 #include <rw.h>
 #include <cstdio>
+#include <cstdlib>
 
 int main(int argc, char **argv)
 {
-    if (argc != 4 || !rw::Engine::init()) return 1;
+    if (argc != 5 || !rw::Engine::init()) return 1;
     rw::registerMeshPlugin();
     rw::registerNativeDataPlugin();
     rw::registerAtomicRightsPlugin();
@@ -25,7 +26,7 @@ int main(int argc, char **argv)
         !rw::findChunk(&modelFile, rw::ID_CLUMP, nullptr, nullptr)) return 5;
     auto *clump = rw::Clump::streamRead(&modelFile);
     modelFile.close();
-    if (!clump || clump->countAtomics() != 4) return 6;
+    if (!clump || clump->countAtomics() != std::atoi(argv[4])) return 6;
     auto *expected = dictionary->find(argv[3]);
     int triangles = 0;
     for (auto *link = clump->atomics.link.next; link != clump->atomics.end(); link = link->next) {

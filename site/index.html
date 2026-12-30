@@ -29,7 +29,7 @@
         <div class="hero-copy">
           <p class="eyebrow"><i class="status-dot"></i> GTA SAN ANDREAS CLASSIC · PC 1.0</p>
           <h1 id="hero-title">The airport<br>comes alive<span>.</span></h1>
-          <p class="hero-summary">Three original jets and a scripted traffic loop for Los Santos International. Replay a flight, simulate interruptions, and inspect the files the mod ships.</p>
+          <p class="hero-summary">Three private jets, a bush plane, and a cargo transport share a scripted traffic loop at Los Santos International. Replay a flight, simulate interruptions, and inspect the files the mod ships.</p>
           <div class="hero-actions">
             <a class="button button-primary" href="#flight-lab"><span class="play-shape" aria-hidden="true"></span> Launch flight lab</a>
             <a class="button button-outline" href="https://github.com/ChihebBENCHEIKH1/jetfield-sa">View source <span aria-hidden="true">↗</span></a>
@@ -40,9 +40,9 @@
     </section>
     <div class="summary-strip">
       <div class="shell summary-inner">
-        <div><strong>03</strong><span>Original<br>airframes</span></div>
+        <div><strong>05</strong><span>Original<br>airframes</span></div>
         <div><strong>08</strong><span>Flight<br>phases</span></div>
-        <div><strong>09</strong><span>Model and livery<br>pairings</span></div>
+        <div><strong>15</strong><span>Model and livery<br>pairings</span></div>
         <a href="#engineering"><i class="status-dot"></i><span>Offline verified<small>In-game validation pending</small></span><span aria-hidden="true">↗</span></a>
       </div>
     </div>
@@ -81,7 +81,7 @@
               <span class="readout-label">FLIGHT STATE</span>
               <h3 id="flight-phase">Loading replay</h3>
               <div class="readout-grid">
-                <div><span>Active jet</span><strong id="flight-jet">—</strong></div><div><span>Owned vehicles</span><strong id="vehicle-count">—</strong></div>
+                <div><span>Active aircraft</span><strong id="flight-jet">—</strong></div><div><span>Owned vehicles</span><strong id="vehicle-count">—</strong></div>
                 <div><span>Origin above runway</span><strong id="altitude">—</strong></div><div><span>Landing gear</span><strong id="gear">—</strong></div>
               </div>
               <canvas id="altitude-plot" role="img" aria-label="Aircraft origin height over replay time"></canvas>
@@ -104,7 +104,7 @@
       <div class="instrument hangar-grid" id="viewer">
         <div class="model-stage" id="model-stage">
           <div id="viewport" class="viewport"></div>
-          <img class="model-placeholder" src="./art/fleet.webp" width="1100" height="640" alt="Original fleet render showing Aster, Vela and Orion" loading="lazy">
+          <img class="model-placeholder" src="./art/fleet.webp" width="1100" height="640" alt="Original fleet render showing three jets, the Rook bush plane and the Brant cargo transport" loading="lazy">
           <div class="map-label"><span>RENDERWARE 3.6</span><span id="model-coordinate-label">DFF / TXD</span></div>
           <p class="viewer-hint" id="viewer-hint">Scroll into view to load the 3D inspector</p>
         </div>
@@ -113,8 +113,10 @@
             <button type="button" data-jet="shamal" aria-pressed="false">Aster</button>
             <button type="button" data-jet="at400" aria-pressed="false">Vela</button>
             <button type="button" data-jet="androm" aria-pressed="true">Orion</button>
+            <button type="button" data-jet="dodo" aria-pressed="false">Rook</button>
+            <button type="button" data-jet="nevada" aria-pressed="false">Brant</button>
           </div>
-          <div class="model-identity"><h3 id="model-name">Orion</h3><p id="model-slot">ANDROMADA · SLOT 592</p></div>
+          <div class="model-identity"><h3 id="model-name">Orion</h3><p id="aircraft-type">Long-range jet</p><p id="model-slot">ANDROMADA · SLOT 592</p></div>
           <div class="config-row">
             <p>Livery</p>
             <div class="paint-options" role="group" aria-label="Livery">
@@ -154,7 +156,7 @@
         </article>
         <article>
           <span class="article-tag">INDEPENDENT CHECKS</span><h3>Two RenderWare readers</h3>
-          <p>DragonFF checks asset structure and palettes. A native librw test opens all nine model and livery pairings and checks their texture bindings. The traffic harness checks runway separation and cleanup.</p>
+          <p>DragonFF checks asset structure and palettes. A native librw test opens all 15 model and livery pairings and checks their texture bindings. The traffic harness checks runway separation and cleanup.</p>
           <a href="https://github.com/ChihebBENCHEIKH1/jetfield-sa/actions/workflows/tests.yml">See the CI workflow <span aria-hidden="true">↗</span></a>
         </article>
       </div>
@@ -168,7 +170,7 @@
           <p>Install Mod Loader and 32-bit CLEO Redux. Then copy the ZIP’s <code>modloader</code> and <code>cleo</code> folders next to <code>gta_sa.exe</code>.</p>
         </div>
         <div class="install-links">
-          <a class="button button-primary" href="./data/jetfield-sa.zip" download="jetfield-san-andreas-v0.3.0.zip">Download preview <span aria-hidden="true">↓</span></a>
+          <a class="button button-primary" href="./data/jetfield-sa.zip" download="jetfield-san-andreas-v0.4.0.zip">Download preview <span aria-hidden="true">↓</span></a>
           <a class="button button-outline" href="https://github.com/ChihebBENCHEIKH1/jetfield-sa#install">Read install instructions <span aria-hidden="true">↗</span></a>
         </div>
       </div>

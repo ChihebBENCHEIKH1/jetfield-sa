@@ -2,35 +2,37 @@
 
 [![Tests](https://github.com/ChihebBENCHEIKH1/jetfield-sa/actions/workflows/tests.yml/badge.svg)](https://github.com/ChihebBENCHEIKH1/jetfield-sa/actions/workflows/tests.yml)
 
-Three original private jets and a scripted traffic loop at Los Santos International Airport. This package targets the classic 32-bit PC game, version 1.0, in single-player.
+Five original aircraft and a scripted traffic loop at Los Santos International Airport. This package targets the classic 32-bit PC game, version 1.0, in single-player.
 
 [Open the flight lab and 3D hangar](https://chihebbencheikh1.github.io/jetfield-sa/)
 
-![Three original private jets in black and gold, champagne, and pearl](docs/fleet.png)
+[![The five Jetfield aircraft on an apron in an original 3D render](docs/fleet.png)](https://chihebbencheikh1.github.io/jetfield-sa/)
 
-| Jet | Default paint | Model slot |
+| Aircraft | Default paint | Model slot |
 | --- | --- | --- |
 | Aster, compact | Onyx black with gold trim | Shamal (519) |
 | Vela, midsize T-tail | Champagne gold | AT-400 (577) |
-| Orion, long range | Glacier pearl | Andromada (592) |
+| Orion, long-range jet | Glacier pearl | Andromada (592) |
+| Rook, single-engine bush plane | Glacier pearl | Dodo (593) |
+| Brant, twin-engine cargo transport | Champagne | Nevada (553) |
 
 ## Install
 
 1. Install Mod Loader and 32-bit CLEO Redux for classic San Andreas. [Mod Loader](https://github.com/thelink2012/modloader/releases) · [CLEO Redux](https://re.cleo.li/docs/en/installation.html)
-2. Extract the mod ZIP and copy its `modloader` and `cleo` folders into the folder containing `gta_sa.exe`. [Download the v0.3.0 preview](https://chihebbencheikh1.github.io/jetfield-sa/data/jetfield-sa.zip)
+2. Extract the mod ZIP and copy its `modloader` and `cleo` folders into the folder containing `gta_sa.exe`. [Download the v0.4.0 preview](https://chihebbencheikh1.github.io/jetfield-sa/data/jetfield-sa.zip)
 3. Load single-player free roam and head to Los Santos International Airport. Press **F7** to toggle traffic and **F9** to call the next aircraft.
 
-One aircraft lands eastbound on the north runway, taxis through the paved connector, holds short, then takes off westbound on the south runway. Two more jets are parked on the terminal apron. The script removes its aircraft when you leave the airport or start a mission.
+One aircraft lands eastbound on the north runway, taxis through the paved connector, holds short, then takes off westbound on the south runway. Rook and Brant fly slower profiles with their gear kept down. Two jets are parked on the terminal apron. The script removes its aircraft when you leave the airport or start a mission.
 
-The three model files replace their listed slots through Mod Loader, so they also change ordinary spawns of those aircraft. To use just the compact jet, keep only `shamal.dff` and `shamal.txd` in the Jetfield Mod Loader folder. The other two slots then use the stock aircraft.
+Each DFF and TXD pair replaces its listed slot through Mod Loader, including ordinary spawns. To use just the compact jet, keep only `shamal.dff` and `shamal.txd` in the Jetfield Mod Loader folder. The other slots then use their stock aircraft.
 
 To change a paint scheme, choose a folder under `optional-liveries` and copy the corresponding `.txd` into `modloader/Jetfield SA`. Keep the original filename. Remove the Jetfield Mod Loader folder and `cleo/JetfieldSA.js` to uninstall.
 
 ## Verification
 
-All three RenderWare models reopened in DragonFF and librw. The traffic script was tested offline for opcode bindings, flight phases, runway separation, the paved crossing, the apron display, and cleanup. The included route diagram comes from that simulation. An in-game pass still needs a classic PC installation.
+All 15 aircraft and livery combinations reopened in DragonFF and librw. The traffic script was tested offline for opcode bindings, flight phases, runway separation, the paved crossing, the apron display, and cleanup. The included route diagram comes from that simulation. An in-game pass still needs a classic PC installation.
 
-The fleet render uses the same airframe geometry as the exporter. The browser hangar reads the packaged DFF and TXD files directly. The flight lab replays traces captured from the CLEO script under normal, interrupted, and model-timeout conditions.
+The fleet render uses the same airframe geometry as the exporter. The browser hangar reads the packaged DFF and TXD files directly. The flight lab replays traces captured from the CLEO script under normal, interrupted, and model-timeout conditions. Select Rook or Brant to inspect a complete replay for either propeller aircraft.
 
 ![Offline simulation of the north-runway arrival, taxi connector and south-runway departure](docs/lsia-route.png)
 

@@ -19,9 +19,9 @@ Use the URL printed by Vite. For development, run `npm --prefix site run dev`. T
 
 | Site feature | Source and check |
 | --- | --- |
-| Traffic replay | `prepare.mjs` runs `script/JetfieldSA.js` through the same mock host as the traffic regression suite. It captures four scenario traces with phase, position, model request and spawn or deletion data. Moving positions are sampled at roughly 96 ms and interpolated for playback. |
+| Traffic replay | `prepare.mjs` runs `script/JetfieldSA.js` through the same mock host as the traffic regression suite. It captures six scenario traces with phase, position, model request and spawn or deletion data. Moving positions are sampled at roughly 96 ms and interpolated for playback. |
 | Fleet inspector | `src/renderware.js` reads the exported DFF and TXD subset used by this mod. The reader checks chunk boundaries, frame parents, triangle indices and the material’s texture name. The browser renders the decoded mesh with Three.js. |
-| Release evidence | The upstream workflow checks the script and its opcode bindings, rebuilds the assets through DragonFF, and opens the nine model and livery pairings with librw. |
+| Release evidence | The upstream workflow checks the script and its opcode bindings, rebuilds the assets through DragonFF, and opens the 15 model and livery pairings with librw. |
 | Artwork | The Orion cover is an offline render of the original airframe design. The inspector fetches the released DFF and TXD bytes. |
 
 The airport diagram is a schematic with an exaggerated north/south axis. The height chart reports the vehicle origin relative to the runway reference. The replay does not verify game physics, rendering, or AI behavior. In-game validation on classic PC 1.0 remains pending.

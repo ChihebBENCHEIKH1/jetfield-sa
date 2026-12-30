@@ -8,7 +8,10 @@ import bpy
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from airframes import DETAIL, FLEET, PAINT, SWATCHES, build_airframe, wheel_unit
+from airframes import (
+    DETAIL, FLEET, PAINT, SWATCHES, build_airframe, gear_layout,
+    propeller_locations, propeller_mesh, wheel_unit,
+)
 
 
 def linear(value):
@@ -34,21 +37,19 @@ def aim(obj, target):
 
 def airframe(variant, livery):
     jet = FLEET[variant]
-    sources = [build_airframe(jet)]
-    for x, z, radius in (
-        (0, jet.length*.30, .23),
-        (-jet.radius*1.5, -jet.length*.10, .29),
-        (jet.radius*1.5, -jet.length*.10, .29),
-    ):
+    sources = [(build_airframe(jet), (0, 0, 0))]
+    for _, _, x, z, radius in gear_layout(jet):
         wheel, _hub = wheel_unit(jet, x, z, radius)
-        sources.append(wheel)
+        sources.append((wheel, (0, 0, 0)))
+    for x, y, z, radius, blades in propeller_locations(jet):
+        sources.append((propeller_mesh(radius, blades), (x, y, z)))
 
     vertices = []
     faces = []
     styles = []
-    for source in sources:
+    for source, (dx, dy, dz) in sources:
         base = len(vertices)
-        vertices.extend((x, -z, y+jet.clearance) for x, y, z in source.vertices)
+        vertices.extend((x+dx, -(z+dz), y+dy+jet.clearance) for x, y, z in source.vertices)
         for indices, swatch, smooth in source.faces:
             faces.append(tuple(base+index for index in indices))
             styles.append((swatch, smooth))
@@ -107,12 +108,13 @@ def hangar(scene, fleet):
 
     wall = surface("Hangar panels", (42, 48, 55), .23, .67)
     ribs = surface("Hangar ribs", (55, 61, 69), .29, .55)
-    slab("Hangar wall", (0, 20, 5), (85, .35, 10), wall)
+    wall_y = 26 if fleet else 20
+    slab("Hangar wall", (0, wall_y, 5), (85, .35, 10), wall)
     for x in range(-40, 41, 2):
-        slab("Rib", (x, 19.76, 5), (.048, .14, 10), ribs)
+        slab("Rib", (x, wall_y-.24, 5), (.048, .14, 10), ribs)
     for x in (-20, 1, 22):
-        slab("Steel column", (x, 19.59, 5), (.27, .48, 10), ribs)
-        softbox("Wall wash", (x, 18.3, 7.6), (x, 19.82, 3), (.60, .73, .91), 310, 2, .6)
+        slab("Steel column", (x, wall_y-.41, 5), (.27, .48, 10), ribs)
+        softbox("Wall wash", (x, wall_y-1.7, 7.6), (x, wall_y-.18, 3), (.60, .73, .91), 310, 2, .6)
 
     world = bpy.data.worlds.new("Evening light")
     world.use_nodes = True
@@ -125,8 +127,9 @@ def hangar(scene, fleet):
     softbox("Nose fill", (-3, -11, 5), (4, 0, 1), (.63, .79, 1), 1550, 8, 6)
     softbox("Apron fill", (19, -4, 5), (5, 1, 1), (.78, .85, 1), 2180, 8, 5)
     if fleet:
-        softbox("Aster fill", (-15, -8, 9), (-12, 0, 1), (.87, .92, 1), 2900, 8, 6)
+        softbox("Left apron fill", (-17, -7, 15), (-12, 4, 1), (.87, .92, 1), 5100, 13, 9)
         softbox("Aster rim", (-17, 9, 8), (-12, 1, 1), (1, .77, .52), 2800, 7, 5)
+        softbox("Brant overhead", (17, 8, 14), (12, 13, 1), (.92, .97, 1), 4200, 12, 8)
 
 
 def render(args):
@@ -135,14 +138,16 @@ def render(args):
     fleet = args.view == "fleet"
     if fleet:
         for variant, paint, position in (
-            ("aster", "onyx", (-12, .1, 0)),
-            ("vela", "champagne", (.4, 2.6, 0)),
-            ("orion", "pearl", (14.7, 4.5, 0)),
+            ("aster", "onyx", (-8.7, -5.3, 0)),
+            ("vela", "champagne", (3.1, -3.5, 0)),
+            ("orion", "pearl", (16.9, -.2, 0)),
+            ("rook", "pearl", (-14.0, 7.9, 0)),
+            ("brant", "champagne", (-.5, 12.6, 0)),
         ):
             plane = airframe(variant, paint)
             plane.location = position
             plane.rotation_euler.z = radians(-10)
-        origin, target, scale, aspect = (15, -34, 23), (2.2, 1.7, 1), 46, 1.72
+        origin, target, scale, aspect = (12, -40, 36), (1.6, 5.2, 1), 49, 1.72
     else:
         plane = airframe("orion", "pearl")
         plane.location = (4.2, 0, 0)

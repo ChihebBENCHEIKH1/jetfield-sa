@@ -8,7 +8,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
 parser.add_argument(
-    "--output", type=Path, default=root / "deliverables/jetfield-san-andreas-v0.3.0.zip",
+    "--output", type=Path, default=root / "deliverables/jetfield-san-andreas-v0.4.0.zip",
 )
 args = parser.parse_args()
 args.output.parent.mkdir(parents=True, exist_ok=True)
