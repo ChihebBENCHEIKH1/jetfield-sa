@@ -18,8 +18,8 @@ Five original aircraft and a scripted traffic loop at Los Santos International A
 
 ## Install
 
-1. Install Mod Loader and 32-bit CLEO Redux for classic San Andreas. [Mod Loader](https://github.com/thelink2012/modloader/releases) · [CLEO Redux](https://re.cleo.li/docs/en/installation.html)
-2. Extract the mod ZIP and copy its `modloader` and `cleo` folders into the folder containing `gta_sa.exe`. [Download the v0.4.0 preview](https://chihebbencheikh1.github.io/jetfield-sa/data/jetfield-sa.zip)
+1. Install CLEO 4.4 or CLEO 5, 32-bit CLEO Redux, and Mod Loader for classic PC 1.0. [CLEO 5](https://github.com/cleolibrary/CLEO5/releases) · [CLEO Redux](https://re.cleo.li/docs/en/installation.html) · [Mod Loader](https://github.com/thelink2012/modloader/releases)
+2. Extract the mod ZIP and copy its `modloader` and `cleo` folders into the folder containing `gta_sa.exe`. [Download the v0.4.1 preview](https://chihebbencheikh1.github.io/jetfield-sa/data/jetfield-sa.zip)
 3. Load single-player free roam and head to Los Santos International Airport. Press **F7** to toggle traffic and **F9** to call the next aircraft.
 
 One aircraft lands eastbound on the north runway, taxis through the paved connector, holds short, then takes off westbound on the south runway. Rook and Brant fly slower profiles with their gear kept down. Two jets are parked on the terminal apron. The script removes its aircraft when you leave the airport or start a mission.
