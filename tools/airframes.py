@@ -3,20 +3,19 @@
 
 from bisect import bisect_right
 from dataclasses import dataclass
-from math import cos, pi, sin
-
-from PIL import Image, ImageDraw
+from math import ceil, cos, hypot, pi, sin
 
 
 PAINT = {
-    "onyx": {"hull": (38, 44, 56), "belly": (23, 28, 36), "wing": (52, 61, 74), "stripe": (241, 179, 80)},
-    "champagne": {"hull": (219, 174, 111), "belly": (160, 113, 68), "wing": (201, 158, 102), "stripe": (42, 47, 63)},
-    "pearl": {"hull": (228, 235, 238), "belly": (141, 160, 176), "wing": (213, 222, 230), "stripe": (93, 146, 179)},
+    "onyx": {"hull": (38, 44, 56), "belly": (23, 28, 36), "wing": (52, 61, 74), "stripe": (241, 179, 80), "accent": (103, 101, 96)},
+    "champagne": {"hull": (209, 180, 139), "belly": (155, 121, 89), "wing": (198, 166, 126), "stripe": (42, 47, 63), "accent": (236, 209, 157)},
+    "pearl": {"hull": (228, 235, 238), "belly": (141, 160, 176), "wing": (213, 222, 230), "stripe": (75, 124, 156), "accent": (160, 178, 186)},
 }
 
 
 DETAIL = {
-    "window": (20, 48, 63), "chrome": (144, 170, 184), "tire": (24, 29, 35),
+    "window": (24, 45, 57), "chrome": (141, 158, 168), "tire": (24, 29, 35),
+    "panel": (93, 108, 114),
     "intake": (32, 37, 45), "fan": (74, 83, 95), "red": (255, 75, 72),
     "green": (86, 237, 161), "white": (231, 247, 255),
 }
@@ -48,9 +47,9 @@ class Jet:
 
 FLEET = {
     jet.key: jet for jet in (
-        Jet("aster", "Aster", 10.4, 10.8, 0.72, 2.48, 4, "rear", "low", 0.34),
-        Jet("vela", "Vela", 13.6, 13.0, 0.86, 3.12, 6, "rear", "high", 0.68),
-        Jet("orion", "Orion", 17.0, 17.8, 1.04, 3.62, 9, "wing", "low", 0.92),
+        Jet("aster", "Aster", 10.4, 9.2, 0.72, 2.48, 5, "rear", "low", 0.22),
+        Jet("vela", "Vela", 13.6, 13.3, 0.86, 3.12, 7, "rear", "high", 0.57),
+        Jet("orion", "Orion", 17.0, 17.8, 1.04, 3.62, 10, "wing", "low", 0.74),
     )
 }
 
@@ -91,19 +90,22 @@ class Mesh:
             self.face(face, paint)
 
 
+# Length fraction, radius fraction and vertical offset from the cabin center.
+# Closely spaced nose stations round off the radome and leave room for the windscreen.
 HULL = (
-    (-0.51, 0.025, 0.17), (-0.48, 0.20, 0.13), (-0.41, 0.48, 0.08),
-    (-0.32, 0.78, 0.02), (-0.21, 0.98, 0), (0.23, 1.00, 0),
-    (0.32, 0.93, -0.012), (0.37, 0.77, -0.05), (0.43, 0.55, -0.10),
-    (0.48, 0.30, -0.18), (0.51, 0.055, -0.24), (0.515, 0.008, -0.24),
+    (-0.516, .023, .205), (-.502, .16, .183), (-.476, .32, .145),
+    (-.431, .50, .099), (-.388, .70, .052), (-.337, .88, .022),
+    (-.276, .98, .003), (-.21, 1, 0), (.20, 1, 0), (.25, .99, -.006),
+    (.291, .961, -.021), (.331, .896, -.051), (.367, .774, -.091),
+    (.402, .624, -.125), (.433, .465, -.151), (.456, .298, -.164),
+    (.469, .162, -.171), (.474, .067, -.174), (.476, .008, -.175),
 )
-
-
-ANGLES = tuple(2*pi*i/40 for i in range(40))
+STATIONS = tuple(section[0] for section in HULL)
+ANGLES = tuple(2*pi*i/48 for i in range(48))
 
 
 def hull_point(jet, station, angle, offset=1):
-    left = max(0, min(bisect_right([s[0] for s in HULL], station) - 1, len(HULL) - 2))
+    left = max(0, min(bisect_right(STATIONS, station) - 1, len(HULL) - 2))
     u0, r0, y0 = HULL[left]
     u1, r1, y1 = HULL[left + 1]
     t = (station - u0) / (u1 - u0)
@@ -112,49 +114,142 @@ def hull_point(jet, station, angle, offset=1):
     return radius * cos(angle) * offset, center + radius * sin(angle) * offset, station * jet.length
 
 
+def surface_detail(mesh, jet, side, points, paint, offset=1.024):
+    # Subdivide in cabin coordinates so the patch stays above the curved shell.
+    # A large flat window polygon would cut through the windscreen profile.
+    center = tuple(sum(value)/len(points) for value in zip(*points))
+    cache = {}
+
+    def vertex(station, angle):
+        key = (round(station, 9), round(angle, 9))
+        if key not in cache:
+            cache[key], = mesh.points([hull_point(jet, station, angle if side == 1 else pi-angle, offset)])
+        return cache[key]
+
+    for first, second in zip(points, (*points[1:], points[0])):
+        count = max(2, ceil(abs(first[1]-second[1])/.18))
+        rows = []
+        for row in range(count+1):
+            t = row/count
+            rows.append([
+                vertex(*[c+(a-c)*t+(b-a)*column/count for c, a, b in zip(center, first, second)])
+                for column in range(row+1)
+            ])
+        for row in range(count):
+            for column in range(row+1):
+                faces = [(rows[row][column], rows[row+1][column], rows[row+1][column+1])]
+                if column < row:
+                    faces.append((rows[row][column], rows[row+1][column+1], rows[row][column+1]))
+                for face in faces:
+                    mesh.face(face[::-1] if side == 1 else face, paint, True)
+
+
+def cabin_panel(mesh, jet, side, span, arc, paint, offset, sweep=0, bevel=.17):
+    s0, s1 = span
+    a0, a1 = arc
+    outline = (
+        (bevel, 0), (1-bevel, 0), (1, bevel), (1, 1-bevel),
+        (1-bevel, 1), (bevel, 1), (0, 1-bevel), (0, bevel),
+    )
+    surface_detail(mesh, jet, side, [
+        (s0 + (s1-s0)*u + (v-.5)*sweep, a0 + (a1-a0)*v)
+        for u, v in outline
+    ], paint, offset)
+
+
+def entry_door(mesh, jet, side, begin, end):
+    # An inset outline drawn on the curved cabin, leaving the actual fuselage closed.
+    low, high = -.25, .63
+    inset = .004
+    points = [(begin+inset, low), (end-inset, low), (end, low+.10), (end, high-.10),
+              (end-inset, high), (begin+inset, high), (begin, high-.10), (begin, low+.10)]
+    center = ((begin+end)/2, (low+high)/2)
+    inner = [(center[0] + (s-center[0])*.86, center[1] + (a-center[1])*.94) for s, a in points]
+    for i in range(len(points)):
+        j = (i+1) % len(points)
+        surface_detail(mesh, jet, side, [points[i], points[j], inner[j], inner[i]], "panel", 1.019)
+    cabin_panel(mesh, jet, side, (begin+.006, begin+.015), (.11, .15), "chrome", 1.027)
+
+
 def cabin(mesh, jet):
-    rings = [mesh.points([hull_point(jet, s, a) for a in ANGLES]) for s, _, _ in HULL]
-    mesh.face(rings[0][::-1], "hull")
-    for lo, hi in zip(rings, rings[1:]):
-        for i, a in enumerate(ANGLES):
-            j = (i + 1) % len(ANGLES)
-            center_angle = a + pi / len(ANGLES)
+    rings = [mesh.points([hull_point(jet, s, a) for a in ANGLES]) for s in STATIONS]
+    mesh.face(rings[0][::-1], "panel")
+    for station_index, (rear, front) in enumerate(zip(rings, rings[1:])):
+        for i, angle in enumerate(ANGLES):
+            j = (i+1) % len(ANGLES)
+            vertical = sin(angle + pi/len(ANGLES))
             paint = "hull"
-            if -0.17 < sin(center_angle) < -0.075:
-                paint = "stripe"
-            elif sin(center_angle) <= -0.17:
+            if 2 <= station_index < len(rings)-4:
+                if -.24 < vertical < -.12:
+                    paint = "stripe"
+                elif -.37 < vertical <= -.24:
+                    paint = "accent"
+                elif vertical <= -.37:
+                    paint = "belly"
+            elif vertical <= -.37:
                 paint = "belly"
-            mesh.face((lo[i], lo[j], hi[j], hi[i]), paint, True)
+            mesh.face((rear[i], rear[j], front[j], front[i]), paint, True)
     mesh.face(rings[-1], "hull")
 
     for side in (1, -1):
-        def patch(u0, u1, a0, a1, paint, offset, bevel=0.14):
-            profile = (
-                (bevel, 0), (1-bevel, 0), (1, bevel), (1, 1-bevel),
-                (1-bevel, 1), (bevel, 1), (0, 1-bevel), (0, bevel),
-            )
-            vertices = []
-            for u, a in profile:
-                angle = a0 + (a1-a0)*a
-                vertices.append(hull_point(jet, u0 + (u1-u0)*u, angle if side == 1 else pi-angle, offset))
-            indices = mesh.points(vertices)
-            mesh.face(indices[::-1] if side == 1 else indices, paint)
-
         for index in range(jet.windows):
-            station = -0.155 + index * (0.360 / max(1, jet.windows - 1))
-            width = 0.013 if jet.windows < 7 else 0.009
-            patch(station-width, station+width, 0.17, 0.43, "chrome", 1.018)
-            patch(station-width*0.8, station+width*0.8, 0.195, 0.405, "window", 1.027)
+            station = -.184 + index*(.356/(jet.windows-1))
+            width = .0125 if jet.windows < 8 else .0091
+            cabin_panel(mesh, jet, side, (station-width, station+width), (.125, .39), "panel", 1.021)
+            cabin_panel(mesh, jet, side, (station-width*.84, station+width*.84), (.149, .366), "window", 1.029)
 
-        for angle in (0.39, 0.76, 1.13):
-            patch(0.306, 0.401, angle, angle+0.322, "chrome", 1.026)
-            patch(0.311, 0.398, angle+0.018, angle+0.303, "window", 1.043)
+        # Front windscreens follow the nose slope. The side panes extend aft across the shoulder.
+        for span, arc, sweep in (
+            ((.288, .350), (.238, .56), -.010),
+            ((.325, .390), (.596, .963), .017),
+            ((.339, .410), (1.003, 1.527), .018),
+        ):
+            cabin_panel(mesh, jet, side, span, arc, "panel", 1.026, sweep)
+            cabin_panel(mesh, jet, side, (span[0]+.0028, span[1]-.0028),
+                        (arc[0]+.023, arc[1]-.023), "window", 1.038, sweep)
+
+        entry_door(mesh, jet, side, .202, .258)
+        if jet.engines == "wing":
+            entry_door(mesh, jet, side, -.273, -.220)
 
 
-def airfoil(mesh, polygon, thickness, paints):
-    low = [(x, y-d/2, z) for (x, y, z), d in zip(polygon, thickness)]
-    high = [(x, y+d/2, z) for (x, y, z), d in zip(polygon, thickness)]
-    mesh.solid(low, high, paints)
+# Chord fraction and section thickness for a cambered loft.
+PROFILE = (
+    (0, 0), (.085, .62), (.24, 1), (.45, .83), (.67, .53), (.73, .43),
+    (.749, .40), (.89, .19), (1, .025), (.93, -.072), (.70, -.21),
+    (.45, -.37), (.22, -.49), (.075, -.36),
+)
+
+
+def lifting_surface(mesh, sections, side=1, vertical=False, tip="chrome", controls=False):
+    """Loft the wing or tail through tapered chord sections."""
+    rings = []
+    for index, (span, height, leading, chord, thick) in enumerate(sections):
+        previous = sections[max(0, index-1)]
+        following = sections[min(len(sections)-1, index+1)]
+        dx, dy = following[0]-previous[0], following[1]-previous[1]
+        run = hypot(dx, dy)
+        ring = []
+        for fraction, depth in PROFILE:
+            x = side*(span-dy*depth*thick/run)
+            y = height+dx*depth*thick/run
+            z = leading-fraction*chord
+            ring.append((y, x, z) if vertical else (x, y, z))
+        rings.append(mesh.points(ring))
+
+    reverse = (side == -1) != vertical
+    for index, (inner, outer) in enumerate(zip(rings, rings[1:])):
+        winglet = controls and index == len(rings)-2
+        for i in range(len(PROFILE)):
+            j = (i+1) % len(PROFILE)
+            paint = "wing" if i < 8 else "belly"
+            if winglet:
+                paint = "stripe" if i < 8 else "wing"
+            elif controls and index in (1, 2) and i == 5:
+                paint = "panel"
+            face = (inner[i], outer[i], outer[j], inner[j])
+            mesh.face(face[::-1] if reverse else face, paint, True)
+    mesh.face(rings[-1] if reverse else rings[-1][::-1], tip)
 
 
 def fin(mesh, x, polygon, thickness, paints):
@@ -163,72 +258,104 @@ def fin(mesh, x, polygon, thickness, paints):
 
 
 def body_attachments(mesh, jet):
-    length, half_span, r = jet.length, jet.span / 2, jet.radius
-    fin(mesh, 0, [(r*0.44, -length*0.225), (jet.height, -length*0.425),
-                  (jet.height*0.97, -length*0.505), (r*0.43, -length*0.495)],
-        0.16, ("wing", "wing", "stripe"))
-    fin(mesh, 0, [(jet.height*0.83, -length*0.390), (jet.height, -length*0.426),
-                  (jet.height*0.97, -length*0.504), (jet.height*0.82, -length*0.502)],
-        0.18, ("stripe", "stripe", "stripe"))
+    length, half_span, r = jet.length, jet.span/2, jet.radius
+    lifting_surface(mesh, [
+        (.35*r, 0, -.205*length, .307*length, .16),
+        (jet.height*.50, 0, -.307*length, .216*length, .118),
+        (jet.height*.86, 0, -.392*length, .140*length, .083),
+        (jet.height, 0, -.428*length, .088*length, .048),
+    ], vertical=True, tip="stripe")
 
-    for sign in (-1, 1):
-        airfoil(mesh, [
-            (sign*r*0.55, -r*0.29, length*0.129),
-            (sign*(half_span-0.22), r*0.23, -length*0.13),
-            (sign*(half_span-0.20), r*0.23, -length*0.195),
-            (sign*r*0.56, -r*0.30, -length*0.16),
-        ], [0.22, 0.074, 0.064, 0.18], ("belly", "wing", "chrome"))
-        fin(mesh, sign*(half_span-0.18), [(r*0.18, -length*0.132),
-            (r*0.24+jet.winglet, -length*0.168), (r*0.25+jet.winglet, -length*0.199),
-            (r*0.17, -length*0.207)], 0.134, ("stripe", "stripe", "chrome"))
-        airfoil(mesh, [
-            (sign*(half_span-0.26), r*0.28, -length*0.141),
-            (sign*(half_span-0.10), r*0.28, -length*0.141),
-            (sign*(half_span-0.10), r*0.28, -length*0.161),
-            (sign*(half_span-0.26), r*0.28, -length*0.161),
-        ], [0.10]*4, ("red", "red", "red") if sign < 0 else ("green", "green", "green"))
+    for side in (-1, 1):
+        leading = .167 if jet.engines == "wing" else .144
+        sweep = .817 if jet.key == "aster" else 1
+        lifting_surface(mesh, [
+            (.48*r, -.34*r, leading*length, .314*length, r*.32),
+            (.25*half_span, -.28*r, .094*length, .268*length, r*.21),
+            (.56*half_span, -.12*r, -.008*length*sweep, .215*length, r*.122),
+            (.89*half_span, .14*r, -.120*length*sweep, .141*length, r*.069),
+            (.96*half_span, .26*r, -.143*length*sweep, .108*length, r*.050),
+            (half_span, .26*r+jet.winglet, -.205*length*sweep, .063*length, r*.023),
+        ], side=side, tip="red" if side == -1 else "green", controls=True)
 
-        tail_y = jet.height*0.82 if jet.tail == "high" else r*0.5
-        stab = half_span*0.34
-        airfoil(mesh, [
-            (sign*0.04, tail_y, -length*(0.34 if jet.tail == "high" else 0.30)),
-            (sign*stab, tail_y+0.11, -length*0.456),
-            (sign*stab, tail_y+0.11, -length*0.510),
-            (sign*0.04, tail_y, -length*0.465),
-        ], [0.11, 0.05, 0.05, 0.085], ("belly", "wing", "chrome"))
+        tail_y = jet.height*.91 if jet.tail == "high" else r*.64
+        tail_forward = -.397 if jet.tail == "high" else -.334
+        lifting_surface(mesh, [
+            (.035, tail_y, length*tail_forward, .170*length, .092),
+            (.19*half_span, tail_y+.09, length*(tail_forward-.080), .115*length, .065),
+            (.34*half_span, tail_y+.16, length*(tail_forward-.125), .069*length, .035),
+        ], side=side)
 
         if jet.engines == "rear":
-            x, y, z = sign*r*1.22, r*0.26, -length*0.289
-            radius, depth = r*0.46, length*0.17
-            pylon_y = y
+            x, y, z = side*r*1.30, r*.34, -length*.283
+            radius, depth = r*.51, length*.178
+            inside, height = side*r*.69, y-r*.035
         else:
-            x, y, z = sign*half_span*0.38, -r*0.59, -length*0.015
-            radius, depth = r*0.53, length*0.17
-            pylon_y = -r*0.26
-        inner_x = sign*r*0.65 if jet.engines == "rear" else x-sign*0.19
-        airfoil(mesh, [(inner_x, pylon_y, z+depth*0.23), (x, y, z+depth*0.2),
-                       (x, y, z-depth*0.28), (inner_x, pylon_y, z-depth*0.32)],
-                [0.18]*4, ("belly", "wing", "chrome"))
+            x, y, z = side*half_span*.36, -r*.59, length*.013
+            radius, depth = r*.61, length*.188
+            inside, height = x-side*.22, -r*.24
+        mesh.solid(
+            [(inside, height, z+depth*.08), (inside, height, z-depth*.34),
+             (x, y+radius*.66, z-depth*.31), (x, y+radius*.82, z+depth*.08)],
+            [(inside, height+.16, z+depth*.08), (inside, height+.16, z-depth*.34),
+             (x, y+radius*.62, z-depth*.31), (x, y+radius*.88, z+depth*.08)],
+            ("belly", "wing", "wing"),
+        )
         nacelle(mesh, x, y, z, radius, depth)
 
 
 def nacelle(mesh, x, y, z, radius, length):
-    angles = [2*pi*i/20 for i in range(20)]
-    rings = [mesh.points([(x+radius*r*cos(a), y+radius*r*sin(a), z+length*s) for a in angles])
-             for s, r in ((-0.52, 0.52), (-0.40, 0.78), (0.14, 1.0), (0.46, 0.97),
-                         (0.50, 0.82), (0.31, 0.77))]
-    for i, (lo, hi) in enumerate(zip(rings, rings[1:])):
-        paint = ("fan", "belly", "hull", "chrome", "intake")[i]
-        for j in range(len(angles)):
-            k = (j+1) % len(angles)
-            mesh.face((lo[j], lo[k], hi[k], hi[j]), paint, True)
+    angles = [2*pi*i/28 for i in range(28)]
+    profile = ((-.53, .43), (-.48, .49), (-.40, .62), (-.24, .82),
+               (.16, 1), (.36, 1.017), (.47, .958), (.50, .865),
+               (.455, .811), (.35, .79), (.215, .78))
+    rings = [mesh.points([
+        (x+radius*r*cos(a), y+radius*r*sin(a), z+length*s) for a in angles
+    ]) for s, r in profile]
+    paints = ("panel", "chrome", "belly", "hull", "hull", "hull", "chrome", "chrome", "intake", "intake")
+    for (rear, front), paint in zip(zip(rings, rings[1:]), paints):
+        for i in range(len(angles)):
+            j = (i+1) % len(angles)
+            mesh.face((rear[i], rear[j], front[j], front[i]), paint, True)
     mesh.face(rings[0][::-1], "intake")
-    hub, = mesh.points([(x, y, z+length*0.32)])
-    for i, outer in enumerate(rings[-1]):
-        mesh.face((hub, outer, rings[-1][(i+1) % len(angles)]), "fan" if i % 3 == 0 else "intake")
+    mesh.face(rings[-1], "intake")
+    for index in range(12):
+        angle = index*2*pi/12
+        blade = mesh.points([
+            (x+radius*r*cos(angle+a), y+radius*r*sin(angle+a), z+length*s)
+            for r, a, s in ((.18, .04, .255), (.77, .18, .251), (.77, .30, .238), (.18, .23, .25))
+        ])
+        mesh.face(blade, "fan", True)
+    hub = mesh.points([(x, y, z+length*.345)])[0]
+    ring = mesh.points([(x+radius*.215*cos(a), y+radius*.215*sin(a), z+length*.215) for a in angles])
+    for i, start in enumerate(ring):
+        mesh.face((hub, start, ring[(i+1) % len(ring)]), "panel", True)
 
+
+def wheel_unit(jet, x, z, radius):
+    mesh = Mesh()
+    y = radius-jet.clearance
+    fin(mesh, x, [(y, z-.04), (-jet.radius*.25, z-.07),
+                  (-jet.radius*.25, z+.082), (y, z+.045)], .105, ("chrome", "chrome", "fan"))
+    dual = jet.engines == "wing" or (x != 0 and jet.tail == "high")
+    for center in (x-.10, x+.10) if dual else (x,):
+        width = .178 if dual else .222
+        angles = [2*pi*i/20 for i in range(20)]
+        rings = [mesh.points([(center+width*dx, y+radius*r*cos(a), z+radius*r*sin(a)) for a in angles])
+                 for dx, r in ((-.5, .72), (-.39, .94), (-.25, 1), (.25, 1), (.39, .94), (.5, .72))]
+        for left, right in zip(rings, rings[1:]):
+            for i in range(len(angles)):
+                j = (i+1) % len(angles)
+                mesh.face((left[i], left[j], right[j], right[i]), "tire", True)
+        mesh.face(rings[0][::-1], "panel")
+        mesh.face(rings[-1], "panel")
+        outline = [(y+radius*.48*cos(a), z+radius*.48*sin(a)) for a in angles]
+        fin(mesh, center, outline, width+.015, ("chrome", "chrome", "fan"))
+    return mesh, (x, y, z)
 
 def build_atlas(colors, destination):
+    from PIL import Image, ImageDraw
+
     atlas = Image.new("RGB", (64, 512))
     draw = ImageDraw.Draw(atlas)
     for i, swatch in enumerate(SWATCHES):

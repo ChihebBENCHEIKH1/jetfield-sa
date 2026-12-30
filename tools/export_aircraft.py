@@ -1,7 +1,7 @@
 """Export the original Jetfield fleet for classic GTA San Andreas PC."""
 
 import argparse
-from math import cos, pi, sin, sqrt
+from math import sqrt
 from pathlib import Path
 import sys
 
@@ -103,19 +103,6 @@ def add_atomic(clump, mesh, frame_index, scale, texture_name, origin=(0, 0, 0)):
     clump.atomic_list.append(atomic)
 
 
-def wheel_unit(jet, x, z, radius):
-    mesh = geometry.Mesh()
-    y = radius - jet.clearance
-    geometry.fin(mesh, x, [(y, z-0.065), (-jet.radius*0.30, z-0.055),
-                          (-jet.radius*0.30, z+0.09), (y, z+0.065)],
-                 0.105, ("chrome", "chrome", "fan"))
-    outline = [(y + radius*cos(pi*i/8), z + radius*sin(pi*i/8)) for i in range(16)]
-    geometry.fin(mesh, x, outline, 0.24, ("tire", "tire", "tire"))
-    geometry.fin(mesh, x, [(y+(a-y)*0.49, z+(b-z)*0.49) for a, b in outline],
-                 0.255, ("chrome", "chrome", "fan"))
-    return mesh, (x, y, z)
-
-
 def collision_file(slot, model_id, jet, scale, clump):
     source = [vertex for geom in clump.geometry_list for vertex in geom.vertices]
     max_x = max(abs(v.x) for v in source)
@@ -157,7 +144,7 @@ def export_model(destination, slot, model_id, jet, scale):
         ("gear_l", "wheel_lb_dummy", -jet.radius*1.5, -jet.length*0.10, 0.29),
         ("gear_r", "wheel_rb_dummy", jet.radius*1.5, -jet.length*0.10, 0.29),
     ):
-        part_mesh, hub = wheel_unit(jet, x, z, radius)
+        part_mesh, hub = geometry.wheel_unit(jet, x, z, radius)
         pivot = (x, -jet.radius*0.30, z)
         gear_frame = frame(clump, name, root, sa_vector(pivot, scale))
         frame(clump, dummy, gear_frame, sa_vector(geometry.subtract(hub, pivot), scale))

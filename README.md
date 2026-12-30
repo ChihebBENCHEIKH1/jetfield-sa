@@ -4,6 +4,8 @@
 
 Three original private jets and a scripted traffic loop at Los Santos International Airport. This package targets the classic 32-bit PC game, version 1.0, in single-player.
 
+[Open the flight lab and 3D hangar](https://chihebbencheikh1.github.io/jetfield-sa/)
+
 ![Three original private jets in black and gold, champagne, and pearl](docs/fleet.png)
 
 | Jet | Default paint | Model slot |
@@ -15,7 +17,7 @@ Three original private jets and a scripted traffic loop at Los Santos Internatio
 ## Install
 
 1. Install Mod Loader and 32-bit CLEO Redux for classic San Andreas. [Mod Loader](https://github.com/thelink2012/modloader/releases) · [CLEO Redux](https://re.cleo.li/docs/en/installation.html)
-2. Extract the mod ZIP and copy its `modloader` and `cleo` folders into the folder containing `gta_sa.exe`. [Download v0.2.0](https://github.com/ChihebBENCHEIKH1/jetfield-sa/releases/tag/v0.2.0)
+2. Extract the mod ZIP and copy its `modloader` and `cleo` folders into the folder containing `gta_sa.exe`. [Download the v0.3.0 preview](https://chihebbencheikh1.github.io/jetfield-sa/data/jetfield-sa.zip)
 3. Load single-player free roam and head to Los Santos International Airport. Press **F7** to toggle traffic and **F9** to call the next aircraft.
 
 One aircraft lands eastbound on the north runway, taxis through the paved connector, holds short, then takes off westbound on the south runway. Two more jets are parked on the terminal apron. The script removes its aircraft when you leave the airport or start a mission.
@@ -28,7 +30,7 @@ To change a paint scheme, choose a folder under `optional-liveries` and copy the
 
 All three RenderWare models reopened in DragonFF and librw. The traffic script was tested offline for opcode bindings, flight phases, runway separation, the paved crossing, the apron display, and cleanup. The included route diagram comes from that simulation. An in-game pass still needs a classic PC installation.
 
-The fleet PNG is a 3D preview of the original aircraft designs.
+The fleet render uses the same airframe geometry as the exporter. The browser hangar reads the packaged DFF and TXD files directly. The flight lab replays traces captured from the CLEO script under normal, interrupted, and model-timeout conditions.
 
 ![Offline simulation of the north-runway arrival, taxi connector and south-runway departure](docs/lsia-route.png)
 
@@ -45,6 +47,8 @@ python tests/assets.py .deps/dragonff
 node tests/traffic.test.cjs
 python tools/package.py
 ```
+
+Run the browser case study locally with the commands in [site/README.md](site/README.md).
 
 ## References
 

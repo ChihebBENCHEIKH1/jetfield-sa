@@ -2,3 +2,8 @@
 __pycache__/
 *.pyc
 deliverables/
+/HANDOVER-portfolio-site.md
+/site/node_modules/
+/site/dist/
+/site/public/data/
+/site/public/licenses/

@@ -2,6 +2,7 @@
 
 import argparse
 from pathlib import Path
+import re
 import sys
 
 
@@ -12,6 +13,10 @@ sys.path.insert(0, str(args.dragonff.resolve()))
 from gtaLib import col, dff, txd
 
 root = Path(__file__).resolve().parents[1]
+source = (root / "script/JetfieldSA.js").read_text()
+clearances = {int(model): float(clearance) for model, clearance in re.findall(
+    r'model: (\d+), name: "[^"]+", clearance: ([\d.]+)', source
+)}
 for name, model_id in (("shamal", 519), ("at400", 577), ("androm", 592)):
     model = dff.dff()
     model.load_file(str(root / "models" / (name + ".dff")))
@@ -37,6 +42,22 @@ for name, model_id in (("shamal", 519), ("at400", 577), ("androm", 592)):
     shell, = collision.models
     assert shell.model_id == model_id and shell.model_name == name
     assert len(shell.boxes) == 3
+
+    def frame_height(index):
+        height = 0
+        while index >= 0:
+            frame = clump.frame_list[index]
+            height += frame.position.z
+            index = frame.parent
+        return height
+
+    contact = min(
+        frame_height(atomic.frame) + min(vertex.z for vertex in sections[atomic.geometry].vertices)
+        for atomic in clump.atomic_list
+        if clump.frame_list[atomic.frame].name in {"misc_a", "gear_l", "gear_r"}
+    )
+    assert abs(contact + clearances[model_id]) < .001, "landing gear and script clearance differ"
+    assert abs(shell.bounds.min[2] - contact) < .001, "collision ground and gear contact differ"
 
     textures = [root / "models" / (name + ".txd"), *sorted((root / "liveries").glob("*/" + name + ".txd"))]
     paint = set()

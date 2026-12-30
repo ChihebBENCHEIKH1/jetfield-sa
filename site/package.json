@@ -1,0 +1,20 @@
+{
+  "name": "jetfield-sa-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node prepare.mjs && vite --host 127.0.0.1",
+    "build": "node prepare.mjs && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "node ../tests/traffic.test.cjs && node --test src/renderware.test.js"
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-mono": "5.2.7",
+    "@fontsource/inter": "5.2.8",
+    "@fontsource/space-grotesk": "5.2.10",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "vite": "6.4.6"
+  }
+}

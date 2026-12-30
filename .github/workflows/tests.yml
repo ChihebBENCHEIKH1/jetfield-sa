@@ -62,3 +62,14 @@ jobs:
               "$RUNNER_TEMP/check-renderware" "models/$slot.dff" "liveries/$paint/$slot.txd" "jf_$slot"
             done
           done
+
+  portfolio-site:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
